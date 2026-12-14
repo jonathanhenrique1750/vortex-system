@@ -7,6 +7,7 @@ from interface.dashboard import Dashboard
 from interface.style import get_theme_style
 
 from modules.diagnostics import run_diagnostics
+
 from modules.cleaner import (
     scan_temporary_files,
     clean_temporary_files,
@@ -23,7 +24,7 @@ def main():
 
     window = Dashboard()
 
-    # ALTERAÇÃO DO TEMA
+    # TEMA
     def change_theme(theme):
         nonlocal current_theme
 
@@ -33,7 +34,7 @@ def main():
         current_theme = theme
         app.setStyleSheet(get_theme_style(current_theme))
 
-    # DIAGNÓSTICO DO COMPUTADOR
+    # DIAGNÓSTICO
     def analyze():
         try:
             result = run_diagnostics()
@@ -44,7 +45,7 @@ def main():
                 f"Erro durante o diagnóstico:\n{error}"
             )
 
-    # VERIFICAÇÃO DE ARQUIVOS TEMPORÁRIOS
+    # VERIFICAÇÃO SIMPLES
     def scan_files():
         try:
             result = scan_temporary_files()
@@ -77,7 +78,7 @@ def main():
                 f"Erro ao verificar arquivos:\n{error}"
             )
 
-    # EXCLUSÃO DOS ARQUIVOS SELECIONADOS
+    # LIMPEZA DE ARQUIVOS SELECIONADOS
     def clean_selected(files):
         try:
             result = clean_temporary_files(files)
@@ -96,14 +97,14 @@ def main():
                 f"Erro durante a limpeza:\n{error}"
             )
 
-    # ESVAZIAR A LIXEIRA
+    # LIXEIRA
     def clean_recycle_bin():
         try:
             result = empty_recycle_bin()
 
             if result["success"]:
                 window.show_result(
-                    "LIXEIRA ESVAZIADA COM SUCESSO."
+                    "Lixeira esvaziada com sucesso."
                 )
             else:
                 window.show_result(
@@ -118,7 +119,7 @@ def main():
                 f"Erro ao esvaziar a Lixeira:\n{error}"
             )
 
-    # CONEXÕES DOS BOTÕES
+    # CONEXÕES
     window.analyze_requested.connect(analyze)
     window.scan_requested.connect(scan_files)
     window.theme_changed.connect(change_theme)
