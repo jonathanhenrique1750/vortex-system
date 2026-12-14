@@ -1,0 +1,41 @@
+
+name: Build Vortex System
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Compilar aplicativo
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name VortexSystem main.py
+
+      - name: Enviar arquivo compilado
+        uses: actions/upload-artifact@v4
+        with:
+          name: VortexSystem-${{ matrix.os }}
+          path: dist/
