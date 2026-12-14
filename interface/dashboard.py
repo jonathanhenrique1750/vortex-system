@@ -1,95 +1,69 @@
 
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QFrame
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QTextEdit
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Signal
 
 
 class Dashboard(QWidget):
+    analyze_requested = Signal()
+    scan_requested = Signal()
 
     def __init__(self):
         super().__init__()
 
-        self.setStyleSheet("""
-            QWidget {
-                background-color: #10131c;
-                color: white;
-                font-family: Arial;
-            }
+        self.setWindowTitle("Vortex System")
+        self.setMinimumSize(850, 550)
 
-            QPushButton {
-                background-color: #2563eb;
-                color: white;
-                padding: 12px;
-                border-radius: 8px;
-                font-size: 14px;
-            }
+        layout = QVBoxLayout(self)
 
-            QFrame {
-                background-color: #1c2230;
-                border-radius: 12px;
-            }
-        """)
-
-        main_layout = QHBoxLayout(self)
-
-        sidebar = QVBoxLayout()
-
-        logo = QLabel("VORTEX SYSTEM")
-        logo.setStyleSheet(
-            "font-size: 23px; font-weight: bold;"
-        )
-
-        sidebar.addWidget(logo)
-
-        for name in [
-            "Painel inicial",
-            "Limpeza",
-            "Memória RAM",
-            "Diagnóstico",
-            "Armazenamento",
-            "Configurações"
-        ]:
-            button = QPushButton(name)
-            sidebar.addWidget(button)
-
-        sidebar.addStretch()
-
-        content = QVBoxLayout()
-
-        title = QLabel("Painel de controle")
+        title = QLabel("VORTEX SYSTEM")
         title.setStyleSheet(
-            "font-size: 28px; font-weight: bold;"
+            "font-size: 28px; font-weight: bold; padding: 15px;"
         )
+        layout.addWidget(title)
 
         subtitle = QLabel(
-            "Bem-vindo ao Vortex System"
+            "Central de manutenção e diagnóstico"
+        )
+        layout.addWidget(subtitle)
+
+        buttons = QHBoxLayout()
+
+        analyze_button = QPushButton(
+            "ANALISAR COMPUTADOR"
         )
 
-        content.addWidget(title)
-        content.addWidget(subtitle)
+        scan_button = QPushButton(
+            "VERIFICAR ARQUIVOS TEMPORÁRIOS"
+        )
 
-        cards = QHBoxLayout()
+        analyze_button.clicked.connect(
+            self.analyze_requested.emit
+        )
 
-        for name in [
-            "Processador",
-            "Memória RAM",
-            "Armazenamento"
-        ]:
-            card = QFrame()
-            card_layout = QVBoxLayout(card)
+        scan_button.clicked.connect(
+            self.scan_requested.emit
+        )
 
-            label = QLabel(name)
-            label.setAlignment(
-                Qt.AlignmentFlag.AlignCenter
-            )
+        buttons.addWidget(analyze_button)
+        buttons.addWidget(scan_button)
 
-            card_layout.addWidget(label)
-            cards.addWidget(card)
+        layout.addLayout(buttons)
 
-        content.addLayout(cards)
-        content.addStretch()
+        self.results = QTextEdit()
+        self.results.setReadOnly(True)
 
-        main_layout.addLayout(sidebar, 1)
-        main_layout.addLayout(content, 4)
+        self.results.setPlaceholderText(
+            "Os resultados das análises aparecerão aqui."
+        )
+
+        layout.addWidget(self.results)
+
+    def show_result(self, message):
+        self.results.setPlainText(str(message))
