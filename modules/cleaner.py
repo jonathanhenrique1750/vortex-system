@@ -2,10 +2,9 @@
 import os
 import tempfile
 
-def scan_temp_files():
+def find_temporary_files():
     temp_dir = tempfile.gettempdir()
-    total_size = 0
-    total_files = 0
+    found_files = []
 
     for root, dirs, files in os.walk(temp_dir):
         for filename in files:
@@ -13,12 +12,20 @@ def scan_temp_files():
 
             try:
                 if os.path.isfile(path):
-                    total_size += os.path.getsize(path)
-                    total_files += 1
+                    found_files.append(path)
             except (PermissionError, OSError):
                 continue
 
-    return {
-        "total_files": total_files,
-        "total_size": total_size
-    }
+    return found_files
+
+
+def calculate_size(files):
+    total_size = 0
+
+    for path in files:
+        try:
+            total_size += os.path.getsize(path)
+        except (PermissionError, OSError):
+            continue
+
+    return total_size
