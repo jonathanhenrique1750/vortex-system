@@ -10,8 +10,8 @@ def get_ram_information():
         "total": memory.total / (1024 ** 3),
         "used": memory.used / (1024 ** 3),
         "available": memory.available / (1024 ** 3),
-        "percent": memory.percent,
-        "free": memory.free / (1024 ** 3)
+        "free": memory.free / (1024 ** 3),
+        "percent": memory.percent
     }
 
 
@@ -28,12 +28,10 @@ def get_top_memory_processes(limit=10):
             if memory_info is None:
                 continue
 
-            memory_mb = memory_info.rss / (1024 ** 2)
-
             processes.append({
                 "pid": info["pid"],
                 "name": info.get("name") or "Desconhecido",
-                "memory_mb": memory_mb
+                "memory_mb": memory_info.rss / (1024 ** 2)
             })
 
         except (
@@ -48,7 +46,7 @@ def get_top_memory_processes(limit=10):
         reverse=True
     )
 
-    return processes[:limit]
+    return processes[:max(1, limit)]
 
 
 def analyze_ram():
@@ -67,7 +65,7 @@ def analyze_ram():
 
 def generate_ram_report():
     memory = get_ram_information()
-    processes = get_top_memory_processes()
+    processes = get_top_memory_processes(10)
 
     report = [
         "RELATÓRIO DO VORTEX RAM MANAGER",
