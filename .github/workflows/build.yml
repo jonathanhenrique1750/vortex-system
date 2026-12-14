@@ -32,7 +32,7 @@ jobs:
 
       - name: Compilar aplicativo
         run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --name VortexSystem main.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name VortexSystem --paths . --collect-submodules modules --collect-submodules interface main.py
 
       - name: Enviar arquivo compilado
         uses: actions/upload-artifact@v4
