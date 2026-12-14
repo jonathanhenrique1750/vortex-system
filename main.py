@@ -7,7 +7,12 @@ from interface.dashboard import Dashboard
 from interface.style import get_theme_style
 
 from modules.diagnostics import run_diagnostics
-from modules.cleaner import find_temporary_files, calculate_size
+from modules.cleaner import (
+    scan_temporary_files,
+    clean_temporary_files,
+    get_recycle_bin_info,
+    empty_recycle_bin
+)
 
 
 def main():
@@ -26,12 +31,9 @@ def main():
             theme = "Escuro"
 
         current_theme = theme
+        app.setStyleSheet(get_theme_style(current_theme))
 
-        app.setStyleSheet(
-            get_theme_style(current_theme)
-        )
-
-    # DIAGNÓSTICO
+    # DIAGNÓSTICO DO COMPUTADOR
     def analyze():
         try:
             result = run_diagnostics()
@@ -45,29 +47,86 @@ def main():
     # VERIFICAÇÃO DE ARQUIVOS TEMPORÁRIOS
     def scan_files():
         try:
-            files = find_temporary_files()
-            total = calculate_size(files)
+            result = scan_temporary_files()
 
-            result = (
+            window.show_result(
                 "VERIFICAÇÃO CONCLUÍDA\n\n"
-                f"Arquivos temporários encontrados: {len(files)}\n"
-                f"Espaço ocupado: {total / (1024 * 1024):.2f} MB\n\n"
+                f"Arquivos encontrados: {result['count']}\n"
+                f"Espaço ocupado: {result['size_mb']:.2f} MB\n\n"
                 "Nenhum arquivo foi excluído."
             )
-
-            window.show_result(result)
 
         except Exception as error:
             window.show_result(
                 f"Erro durante a verificação:\n{error}"
             )
 
-    # CONEXÕES DOS BOTÕES E CONFIGURAÇÕES
+    # VERIFICAÇÃO DA TELA DE LIMPEZA
+    def scan_cleaner():
+        try:
+            result = scan_temporary_files()
+            recycle_info = get_recycle_bin_info()
+
+            window.show_cleaner_scan(
+                result["files"],
+                recycle_info
+            )
+
+        except Exception as error:
+            window.show_result(
+                f"Erro ao verificar arquivos:\n{error}"
+            )
+
+    # EXCLUSÃO DOS ARQUIVOS SELECIONADOS
+    def clean_selected(files):
+        try:
+            result = clean_temporary_files(files)
+
+            window.show_result(
+                "LIMPEZA CONCLUÍDA\n\n"
+                f"Arquivos excluídos: {result['deleted']}\n"
+                f"Falhas: {result['failed']}\n"
+                f"Espaço liberado: {result['freed_mb']:.2f} MB"
+            )
+
+            scan_cleaner()
+
+        except Exception as error:
+            window.show_result(
+                f"Erro durante a limpeza:\n{error}"
+            )
+
+    # ESVAZIAR A LIXEIRA
+    def clean_recycle_bin():
+        try:
+            result = empty_recycle_bin()
+
+            if result["success"]:
+                window.show_result(
+                    "LIXEIRA ESVAZIADA COM SUCESSO."
+                )
+            else:
+                window.show_result(
+                    "Não foi possível esvaziar a Lixeira:\n"
+                    + str(result["error"])
+                )
+
+            scan_cleaner()
+
+        except Exception as error:
+            window.show_result(
+                f"Erro ao esvaziar a Lixeira:\n{error}"
+            )
+
+    # CONEXÕES DOS BOTÕES
     window.analyze_requested.connect(analyze)
     window.scan_requested.connect(scan_files)
     window.theme_changed.connect(change_theme)
 
-    # ABRIR APLICATIVO
+    window.cleaner_scan_requested.connect(scan_cleaner)
+    window.clean_selected_requested.connect(clean_selected)
+    window.empty_recycle_bin_requested.connect(clean_recycle_bin)
+
     window.show()
 
     sys.exit(app.exec())
