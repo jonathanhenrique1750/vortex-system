@@ -1,28 +1,44 @@
 
 import os
+import sys
 
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QTextEdit, QFrame, QStackedWidget,
-    QListWidget, QListWidgetItem, QMessageBox,
-    QTableWidget, QTableWidgetItem, QHeaderView,
-    QProgressBar
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QTextEdit,
+    QFrame,
+    QStackedWidget,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QHeaderView,
+    QProgressBar,
 )
-
-from PySide6.QtCore import Signal, QTimer, Qt
 
 from modules.monitor import get_system_monitor
 
 from modules.ram_manager import (
     get_ram_information,
     get_top_memory_processes,
-    generate_ram_report
+    generate_ram_report,
+)
+
+from modules.process_manager import (
+    get_process_list,
+    terminate_process,
 )
 
 from interface.settings import SettingsPage
 
 
 class Dashboard(QWidget):
+
     analyze_requested = Signal()
     scan_requested = Signal()
     theme_changed = Signal(str)
@@ -39,536 +55,383 @@ class Dashboard(QWidget):
 
         self.setStyleSheet("""
             QWidget {
-                background-color: #080e1b;
-                color: #e8f1ff;
+                background-color: #0b1220;
+                color: #e5e7eb;
                 font-family: Segoe UI;
                 font-size: 13px;
             }
 
-            QFrame#Sidebar {
-                background-color: #060b15;
-                border-right: 1px solid #172b49;
+            QFrame {
+                background-color: #111c30;
+                border: 1px solid #1e3150;
+                border-radius: 10px;
             }
 
-            QLabel#Logo {
-                color: #168cff;
-                font-size: 25px;
-                font-weight: bold;
-            }
-
-            QLabel#Subtitle, QLabel#Muted {
-                color: #8296b5;
-            }
-
-            QLabel#SectionTitle {
+            QPushButton {
+                background-color: #1769e0;
                 color: white;
-                font-size: 27px;
-                font-weight: bold;
-            }
-
-            QFrame#Card {
-                background-color: #101c30;
-                border: 1px solid #1d3b62;
-                border-radius: 13px;
-            }
-
-            QPushButton#MenuButton {
-                background-color: transparent;
-                color: #a8bbd8;
                 border: none;
                 border-radius: 7px;
-                padding: 12px;
-                text-align: left;
+                padding: 10px;
+                font-weight: bold;
             }
 
-            QPushButton#MenuButton:hover {
-                background-color: #142b49;
-                color: #39a7ff;
+            QPushButton:hover {
+                background-color: #2782ff;
             }
 
-            QPushButton#PrimaryButton {
-                background-color: #0878e8;
+            QPushButton:pressed {
+                background-color: #104da8;
+            }
+
+            QListWidget, QTextEdit, QTableWidget {
+                background-color: #0d1729;
+                border: 1px solid #263b5c;
+                border-radius: 7px;
+                color: #e5e7eb;
+                padding: 5px;
+            }
+
+            QHeaderView::section {
+                background-color: #172944;
                 color: white;
+                padding: 7px;
                 border: none;
-                border-radius: 8px;
-                padding: 12px;
-                font-weight: bold;
-            }
-
-            QPushButton#SecondaryButton {
-                background-color: #142642;
-                color: #dceaff;
-                border: 1px solid #29466f;
-                border-radius: 8px;
-                padding: 12px;
-                font-weight: bold;
-            }
-
-            QPushButton#DangerButton {
-                background-color: #a83242;
-                color: white;
-                border: none;
-                border-radius: 8px;
-                padding: 12px;
-                font-weight: bold;
-            }
-
-            QTextEdit, QListWidget, QTableWidget {
-                background-color: #0b1526;
-                color: #dceaff;
-                border: 1px solid #203b62;
-                border-radius: 9px;
-                padding: 8px;
             }
 
             QProgressBar {
-                background-color: #17243a;
-                border: 1px solid #29466f;
-                border-radius: 6px;
-                height: 17px;
+                background-color: #1b2a42;
+                border: none;
+                border-radius: 5px;
                 text-align: center;
+                color: white;
             }
 
             QProgressBar::chunk {
-                background-color: #0878e8;
+                background-color: #1685ff;
                 border-radius: 5px;
             }
         """)
 
-        main_layout = QHBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)
+        self.main_layout = QHBoxLayout(self)
 
-        # MENU LATERAL
-        sidebar = QFrame()
-        sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(225)
+        self.create_sidebar()
 
-        side_layout = QVBoxLayout(sidebar)
-        side_layout.setContentsMargins(18, 25, 18, 20)
-        side_layout.setSpacing(10)
-
-        logo = QLabel("VORTEX")
-        logo.setObjectName("Logo")
-
-        subtitle = QLabel("SYSTEM • CONTROL CENTER")
-        subtitle.setObjectName("Subtitle")
-
-        side_layout.addWidget(logo)
-        side_layout.addWidget(subtitle)
-        side_layout.addSpacing(30)
-
-        menu_items = [
-            "▣   Painel inicial",
-            "✦   Limpeza",
-            "▤   Memória RAM",
-            "◉   Diagnóstico",
-            "▰   Armazenamento",
-            "⚙   Configurações"
-        ]
-
-        for index, item in enumerate(menu_items):
-            button = QPushButton(item)
-            button.setObjectName("MenuButton")
-            button.clicked.connect(
-                lambda checked=False, i=index: self.open_page(i)
-            )
-            side_layout.addWidget(button)
-
-        side_layout.addStretch()
-
-        version = QLabel("VORTEX SYSTEM • v1.0")
-        version.setObjectName("Subtitle")
-        side_layout.addWidget(version)
-
-        # PÁGINAS
-        self.stack = QStackedWidget()
+        self.pages = QStackedWidget()
 
         self.dashboard_page = self.create_dashboard_page()
         self.cleaner_page = self.create_cleaner_page()
         self.ram_page = self.create_ram_page()
+        self.process_page = self.create_process_page()
         self.settings_page = SettingsPage()
 
-        self.stack.addWidget(self.dashboard_page)
-        self.stack.addWidget(self.cleaner_page)
-        self.stack.addWidget(self.ram_page)
-        self.stack.addWidget(self.settings_page)
+        self.pages.addWidget(self.dashboard_page)
+        self.pages.addWidget(self.cleaner_page)
+        self.pages.addWidget(self.ram_page)
+        self.pages.addWidget(self.process_page)
+        self.pages.addWidget(self.settings_page)
+
+        self.main_layout.addWidget(self.pages)
 
         self.settings_page.theme_changed.connect(
             self.theme_changed.emit
         )
 
-        main_layout.addWidget(sidebar)
-        main_layout.addWidget(self.stack)
-
-        # MONITORAMENTO DO PAINEL
         self.monitor_timer = QTimer(self)
         self.monitor_timer.timeout.connect(self.update_monitor)
         self.monitor_timer.start(2000)
 
-        # ATUALIZAÇÃO DA RAM
         self.ram_timer = QTimer(self)
         self.ram_timer.timeout.connect(self.update_ram_page)
         self.ram_timer.start(3000)
 
+        self.process_timer = QTimer(self)
+        self.process_timer.timeout.connect(self.update_process_page)
+        self.process_timer.start(5000)
+
         self.update_monitor()
 
-    # PAINEL INICIAL
-    def create_dashboard_page(self):
-        content = QWidget()
-        layout = QVBoxLayout(content)
+    # SIDEBAR
 
-        layout.setContentsMargins(30, 28, 30, 25)
-        layout.setSpacing(20)
+    def create_sidebar(self):
 
-        title = QLabel("Painel inicial")
-        title.setObjectName("SectionTitle")
+        sidebar = QFrame()
+        sidebar.setFixedWidth(210)
 
-        description = QLabel(
-            "Monitore e analise o desempenho do seu computador."
-        )
-        description.setObjectName("Muted")
+        layout = QVBoxLayout(sidebar)
 
-        layout.addWidget(title)
-        layout.addWidget(description)
+        logo = QLabel("VORTEX SYSTEM")
+        logo.setStyleSheet("""
+            font-size: 19px;
+            font-weight: bold;
+            color: #278cff;
+            padding: 15px;
+        """)
 
-        cards_layout = QHBoxLayout()
+        layout.addWidget(logo)
 
-        self.cpu_value = QLabel("Aguardando...")
-        self.ram_value = QLabel("Aguardando...")
-        self.disk_value = QLabel("Aguardando...")
-
-        self.cpu_detail = QLabel("CPU")
-        self.ram_detail = QLabel("RAM")
-        self.disk_detail = QLabel("DISCO")
-
-        card_data = [
-            ("PROCESSADOR", self.cpu_value, self.cpu_detail),
-            ("MEMÓRIA RAM", self.ram_value, self.ram_detail),
-            ("ARMAZENAMENTO", self.disk_value, self.disk_detail)
+        menu_items = [
+            "Painel inicial",
+            "Limpeza",
+            "Memória RAM",
+            "Gerenciador de Processos",
+            "Diagnóstico",
+            "Armazenamento",
+            "Configurações",
         ]
 
-        for name, value, detail in card_data:
-            card = QFrame()
-            card.setObjectName("Card")
-            card.setMinimumHeight(125)
+        for index, name in enumerate(menu_items):
 
-            card_layout = QVBoxLayout(card)
+            button = QPushButton(name)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
 
-            label = QLabel(name)
-            label.setObjectName("Muted")
-
-            value.setStyleSheet(
-                "font-size: 24px; font-weight: bold;"
+            button.clicked.connect(
+                lambda checked=False, i=index: self.open_page(i)
             )
 
-            card_layout.addWidget(label)
-            card_layout.addWidget(value)
-            card_layout.addWidget(detail)
+            layout.addWidget(button)
 
-            cards_layout.addWidget(card)
+        layout.addStretch()
 
-        layout.addLayout(cards_layout)
+        version = QLabel("Vortex System")
+        version.setStyleSheet("color: #718096; padding: 10px;")
 
-        actions_title = QLabel("Ferramentas do sistema")
-        actions_title.setStyleSheet(
-            "font-size: 18px; font-weight: bold;"
-        )
-        layout.addWidget(actions_title)
+        layout.addWidget(version)
 
-        actions_layout = QHBoxLayout()
-
-        analyze_button = QPushButton("ANALISAR COMPUTADOR")
-        analyze_button.setObjectName("PrimaryButton")
-
-        scan_button = QPushButton(
-            "VERIFICAR ARQUIVOS TEMPORÁRIOS"
-        )
-        scan_button.setObjectName("SecondaryButton")
-
-        analyze_button.clicked.connect(
-            self.analyze_requested.emit
-        )
-
-        scan_button.clicked.connect(
-            self.scan_requested.emit
-        )
-
-        actions_layout.addWidget(analyze_button)
-        actions_layout.addWidget(scan_button)
-
-        layout.addLayout(actions_layout)
-
-        self.results = QTextEdit()
-        self.results.setReadOnly(True)
-        self.results.setPlaceholderText(
-            "Os resultados das análises aparecerão aqui..."
-        )
-
-        layout.addWidget(self.results, 1)
-
-        return content
-
-    # PÁGINA DE LIMPEZA
-    def create_cleaner_page(self):
-        page = QWidget()
-        layout = QVBoxLayout(page)
-
-        layout.setContentsMargins(30, 28, 30, 25)
-        layout.setSpacing(15)
-
-        title = QLabel("Vortex Cleaner")
-        title.setObjectName("SectionTitle")
-
-        description = QLabel(
-            "Verifique arquivos temporários e a Lixeira do Windows."
-        )
-        description.setObjectName("Muted")
-
-        layout.addWidget(title)
-        layout.addWidget(description)
-
-        self.cleaner_summary = QLabel(
-            "Clique em verificar para procurar arquivos."
-        )
-        self.cleaner_summary.setWordWrap(True)
-        layout.addWidget(self.cleaner_summary)
-
-        self.recycle_summary = QLabel(
-            "Lixeira: ainda não verificada."
-        )
-        self.recycle_summary.setWordWrap(True)
-        layout.addWidget(self.recycle_summary)
-
-        self.cleaner_list = QListWidget()
-        self.cleaner_list.setSelectionMode(
-            QListWidget.SelectionMode.NoSelection
-        )
-
-        layout.addWidget(self.cleaner_list, 1)
-
-        buttons = QHBoxLayout()
-
-        scan_button = QPushButton("VERIFICAR ARQUIVOS")
-        scan_button.setObjectName("PrimaryButton")
-        scan_button.clicked.connect(
-            self.cleaner_scan_requested.emit
-        )
-
-        clean_button = QPushButton("LIMPAR SELECIONADOS")
-        clean_button.setObjectName("DangerButton")
-        clean_button.clicked.connect(
-            self.confirm_clean_selected
-        )
-
-        recycle_button = QPushButton("ESVAZIAR LIXEIRA")
-        recycle_button.setObjectName("SecondaryButton")
-        recycle_button.clicked.connect(
-            self.confirm_empty_recycle_bin
-        )
-
-        buttons.addWidget(scan_button)
-        buttons.addWidget(clean_button)
-        buttons.addWidget(recycle_button)
-
-        layout.addLayout(buttons)
-
-        return page
-
-    # PÁGINA DE RAM
-    def create_ram_page(self):
-        page = QWidget()
-        layout = QVBoxLayout(page)
-
-        layout.setContentsMargins(30, 28, 30, 25)
-        layout.setSpacing(15)
-
-        title = QLabel("Vortex RAM Manager")
-        title.setObjectName("SectionTitle")
-
-        description = QLabel(
-            "Monitore o consumo de memória do computador."
-        )
-        description.setObjectName("Muted")
-
-        layout.addWidget(title)
-        layout.addWidget(description)
-
-        self.ram_usage_label = QLabel("0%")
-        self.ram_usage_label.setStyleSheet(
-            "font-size: 34px; font-weight: bold; color: #168cff;"
-        )
-
-        self.ram_progress = QProgressBar()
-        self.ram_progress.setRange(0, 100)
-        self.ram_progress.setValue(0)
-
-        layout.addWidget(QLabel("Utilização da memória RAM"))
-        layout.addWidget(self.ram_usage_label)
-        layout.addWidget(self.ram_progress)
-
-        self.ram_total_label = QLabel("Total: -- GB")
-        self.ram_used_label = QLabel("Utilizada: -- GB")
-        self.ram_available_label = QLabel("Disponível: -- GB")
-
-        layout.addWidget(self.ram_total_label)
-        layout.addWidget(self.ram_used_label)
-        layout.addWidget(self.ram_available_label)
-
-        process_title = QLabel("Programas com maior consumo")
-        process_title.setStyleSheet(
-            "font-size: 18px; font-weight: bold;"
-        )
-
-        layout.addWidget(process_title)
-
-        self.ram_table = QTableWidget()
-        self.ram_table.setColumnCount(3)
-        self.ram_table.setHorizontalHeaderLabels([
-            "Programa",
-            "PID",
-            "Memória (MB)"
-        ])
-
-        self.ram_table.horizontalHeader().setSectionResizeMode(
-            0, QHeaderView.ResizeMode.Stretch
-        )
-
-        self.ram_table.setEditTriggers(
-            QTableWidget.EditTrigger.NoEditTriggers
-        )
-
-        self.ram_table.setSelectionBehavior(
-            QTableWidget.SelectionBehavior.SelectRows
-        )
-
-        layout.addWidget(self.ram_table, 1)
-
-        buttons = QHBoxLayout()
-
-        refresh_button = QPushButton("ATUALIZAR")
-        refresh_button.setObjectName("PrimaryButton")
-        refresh_button.clicked.connect(self.update_ram_page)
-
-        report_button = QPushButton("GERAR RELATÓRIO")
-        report_button.setObjectName("SecondaryButton")
-        report_button.clicked.connect(self.show_ram_report)
-
-        buttons.addWidget(refresh_button)
-        buttons.addWidget(report_button)
-
-        layout.addLayout(buttons)
-
-        return page
+        self.main_layout.addWidget(sidebar)
 
     # NAVEGAÇÃO
+
     def open_page(self, index):
+
         if index == 0:
-            self.stack.setCurrentWidget(self.dashboard_page)
+            self.pages.setCurrentWidget(self.dashboard_page)
 
         elif index == 1:
-            self.stack.setCurrentWidget(self.cleaner_page)
+            self.pages.setCurrentWidget(self.cleaner_page)
 
         elif index == 2:
-            self.stack.setCurrentWidget(self.ram_page)
+            self.pages.setCurrentWidget(self.ram_page)
             self.update_ram_page()
 
-        elif index == 5:
-            self.stack.setCurrentWidget(self.settings_page)
+        elif index == 3:
+            self.pages.setCurrentWidget(self.process_page)
+            self.update_process_page()
+
+        elif index == 6:
+            self.pages.setCurrentWidget(self.settings_page)
 
         else:
             QMessageBox.information(
                 self,
-                "Vortex System",
-                "Esta ferramenta ainda está em desenvolvimento."
+                "Em desenvolvimento",
+                "Esta função será adicionada em uma próxima etapa."
             )
 
-    # RESULTADOS DA LIMPEZA
-    def show_cleaner_scan(self, files, recycle_info):
-        self.cleaner_list.clear()
-        total_size = 0
-        displayed_count = 0
+    # PAINEL INICIAL
 
-        for path in files:
-            try:
-                size = os.path.getsize(path)
-            except OSError:
-                continue
+    def create_dashboard_page(self):
 
-            total_size += size
-            displayed_count += 1
+        page = QWidget()
+        layout = QVBoxLayout(page)
 
-            item = QListWidgetItem(
-                f"{path} • {size / 1024:.1f} KB"
-            )
+        title = QLabel("Painel de Controle")
+        title.setStyleSheet("font-size: 23px; font-weight: bold;")
 
-            item.setData(Qt.ItemDataRole.UserRole, path)
+        layout.addWidget(title)
 
-            item.setFlags(
-                item.flags() | Qt.ItemFlag.ItemIsUserCheckable
-            )
+        cards_layout = QHBoxLayout()
 
-            item.setCheckState(Qt.CheckState.Unchecked)
-            self.cleaner_list.addItem(item)
+        self.cpu_label = QLabel("CPU: 0%")
+        self.ram_label = QLabel("RAM: 0%")
+        self.disk_label = QLabel("Disco: 0%")
 
-        self.cleaner_summary.setText(
-            f"Arquivos encontrados: {displayed_count}\n"
-            f"Espaço ocupado: {total_size / (1024 * 1024):.2f} MB"
+        for label in (
+            self.cpu_label,
+            self.ram_label,
+            self.disk_label,
+        ):
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setMinimumHeight(90)
+            label.setStyleSheet("""
+                background-color: #132541;
+                border: 1px solid #23446e;
+                border-radius: 10px;
+                font-size: 17px;
+                font-weight: bold;
+                padding: 15px;
+            """)
+
+            cards_layout.addWidget(label)
+
+        layout.addLayout(cards_layout)
+
+        analyze_button = QPushButton("Analisar sistema")
+        analyze_button.clicked.connect(
+            self.analyze_requested.emit
         )
 
-        if recycle_info.get("success"):
-            size_mb = recycle_info["size_bytes"] / (1024 * 1024)
+        scan_button = QPushButton("Verificar arquivos temporários")
+        scan_button.clicked.connect(
+            self.scan_requested.emit
+        )
 
-            self.recycle_summary.setText(
-                f"Lixeira: {recycle_info['items']} itens • "
-                f"{size_mb:.2f} MB ocupados."
-            )
-        else:
-            self.recycle_summary.setText(
-                "Não foi possível consultar a Lixeira: "
-                + str(recycle_info.get("error"))
+        layout.addWidget(analyze_button)
+        layout.addWidget(scan_button)
+
+        results_title = QLabel("Resultados")
+        results_title.setStyleSheet(
+            "font-size: 17px; font-weight: bold;"
+        )
+
+        layout.addWidget(results_title)
+
+        self.results = QTextEdit()
+        self.results.setReadOnly(True)
+
+        layout.addWidget(self.results)
+
+        return page
+
+    # LIMPEZA
+
+    def create_cleaner_page(self):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        title = QLabel("Vortex Cleaner")
+        title.setStyleSheet("font-size: 23px; font-weight: bold;")
+
+        layout.addWidget(title)
+
+        description = QLabel(
+            "Verifique arquivos temporários antes de removê-los."
+        )
+
+        layout.addWidget(description)
+
+        self.cleaner_list = QListWidget()
+        layout.addWidget(self.cleaner_list)
+
+        self.cleaner_status = QLabel(
+            "Aguardando verificação."
+        )
+
+        layout.addWidget(self.cleaner_status)
+
+        self.recycle_bin_status = QLabel(
+            "Informações da Lixeira não carregadas."
+        )
+
+        layout.addWidget(self.recycle_bin_status)
+
+        scan_button = QPushButton("Verificar arquivos")
+        scan_button.clicked.connect(
+            self.cleaner_scan_requested.emit
+        )
+
+        clean_button = QPushButton("Limpar selecionados")
+        clean_button.clicked.connect(
+            self.confirm_clean_selected
+        )
+
+        recycle_button = QPushButton("Esvaziar Lixeira")
+        recycle_button.clicked.connect(
+            self.confirm_empty_recycle_bin
+        )
+
+        layout.addWidget(scan_button)
+        layout.addWidget(clean_button)
+        layout.addWidget(recycle_button)
+
+        return page
+
+    def show_cleaner_scan(self, files, recycle_info):
+
+        self.cleaner_list.clear()
+
+        total_size = 0
+
+        for file_path in files:
+
+            item = QListWidgetItem(
+                os.path.basename(file_path)
             )
 
-    # CONFIRMAÇÃO DA LIMPEZA
+            item.setCheckState(
+                Qt.CheckState.Unchecked
+            )
+
+            item.setData(
+                Qt.ItemDataRole.UserRole,
+                file_path
+            )
+
+            self.cleaner_list.addItem(item)
+
+            try:
+                total_size += os.path.getsize(file_path)
+            except OSError:
+                pass
+
+        total_mb = total_size / (1024 ** 2)
+
+        self.cleaner_status.setText(
+            f"Arquivos encontrados: {len(files)} | "
+            f"Espaço ocupado: {total_mb:.2f} MB"
+        )
+
+        self.recycle_bin_status.setText(
+            str(recycle_info)
+        )
+
     def confirm_clean_selected(self):
-        selected = []
+
+        selected_files = []
 
         for index in range(self.cleaner_list.count()):
+
             item = self.cleaner_list.item(index)
 
             if item.checkState() == Qt.CheckState.Checked:
-                path = item.data(Qt.ItemDataRole.UserRole)
 
-                if path:
-                    selected.append(path)
+                file_path = item.data(
+                    Qt.ItemDataRole.UserRole
+                )
 
-        if not selected:
+                if file_path:
+                    selected_files.append(file_path)
+
+        if not selected_files:
+
             QMessageBox.information(
                 self,
                 "Vortex Cleaner",
                 "Selecione pelo menos um arquivo."
             )
+
             return
 
         answer = QMessageBox.question(
             self,
             "Confirmar limpeza",
-            f"Deseja excluir os {len(selected)} arquivos selecionados?",
+            f"Deseja excluir {len(selected_files)} arquivo(s)?",
             QMessageBox.StandardButton.Yes
             | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
         )
 
         if answer == QMessageBox.StandardButton.Yes:
-            self.clean_selected_requested.emit(selected)
+            self.clean_selected_requested.emit(selected_files)
 
-    # CONFIRMAÇÃO DA LIXEIRA
     def confirm_empty_recycle_bin(self):
+
         answer = QMessageBox.warning(
             self,
             "Esvaziar Lixeira",
-            "Esta ação excluirá permanentemente os itens da Lixeira. "
-            "Eles poderão não ser recuperáveis. Deseja continuar?",
+            "Esta ação excluirá permanentemente os arquivos "
+            "que estão na Lixeira.\n\nDeseja continuar?",
             QMessageBox.StandardButton.Yes
             | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
@@ -577,72 +440,98 @@ class Dashboard(QWidget):
         if answer == QMessageBox.StandardButton.Yes:
             self.empty_recycle_bin_requested.emit()
 
-    # ATUALIZAR MONITORAMENTO
-    def update_monitor(self):
-        try:
-            data = get_system_monitor()
+    # GERENCIADOR DE RAM
 
-            self.cpu_value.setText(
-                f"{data['cpu']:.1f}%"
-            )
+    def create_ram_page(self):
 
-            self.cpu_detail.setText("Uso do processador")
+        page = QWidget()
+        layout = QVBoxLayout(page)
 
-            self.ram_value.setText(
-                f"{data['ram_percent']:.1f}%"
-            )
+        title = QLabel("Vortex RAM Manager")
+        title.setStyleSheet("font-size: 23px; font-weight: bold;")
 
-            self.ram_detail.setText(
-                f"{data['ram_used']:.1f} GB de "
-                f"{data['ram_total']:.1f} GB"
-            )
+        layout.addWidget(title)
 
-            self.disk_value.setText(
-                f"{data['disk_percent']:.1f}%"
-            )
+        self.ram_percentage = QLabel("Uso da RAM: 0%")
+        layout.addWidget(self.ram_percentage)
 
-            self.disk_detail.setText(
-                f"{data['disk_used']:.1f} GB de "
-                f"{data['disk_total']:.1f} GB"
-            )
+        self.ram_progress = QProgressBar()
+        self.ram_progress.setRange(0, 100)
 
-        except Exception as error:
-            self.show_result(
-                f"Erro no monitoramento: {error}"
-            )
+        layout.addWidget(self.ram_progress)
 
-    # ATUALIZAR GERENCIADOR DE RAM
+        self.ram_total = QLabel("Total: 0 GB")
+        self.ram_used = QLabel("Utilizada: 0 GB")
+        self.ram_available = QLabel("Disponível: 0 GB")
+
+        layout.addWidget(self.ram_total)
+        layout.addWidget(self.ram_used)
+        layout.addWidget(self.ram_available)
+
+        process_title = QLabel("Programas com maior consumo de RAM")
+        layout.addWidget(process_title)
+
+        self.ram_table = QTableWidget()
+        self.ram_table.setColumnCount(3)
+
+        self.ram_table.setHorizontalHeaderLabels([
+            "Programa",
+            "PID",
+            "Memória (MB)",
+        ])
+
+        self.ram_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+        )
+
+        layout.addWidget(self.ram_table)
+
+        refresh_button = QPushButton("Atualizar RAM")
+        refresh_button.clicked.connect(self.update_ram_page)
+
+        report_button = QPushButton("Gerar relatório")
+        report_button.clicked.connect(self.show_ram_report)
+
+        layout.addWidget(refresh_button)
+        layout.addWidget(report_button)
+
+        return page
+
     def update_ram_page(self):
-        if self.stack.currentWidget() != self.ram_page:
+
+        if self.pages.currentWidget() != self.ram_page:
             return
 
         try:
+
             memory = get_ram_information()
-            processes = get_top_memory_processes(10)
 
-            percentage = int(memory["percent"])
-
-            self.ram_usage_label.setText(
-                f"{percentage}%"
+            self.ram_percentage.setText(
+                f"Uso da RAM: {memory['percent']:.1f}%"
             )
 
-            self.ram_progress.setValue(percentage)
+            self.ram_progress.setValue(
+                int(memory["percent"])
+            )
 
-            self.ram_total_label.setText(
+            self.ram_total.setText(
                 f"Total: {memory['total']:.2f} GB"
             )
 
-            self.ram_used_label.setText(
+            self.ram_used.setText(
                 f"Utilizada: {memory['used']:.2f} GB"
             )
 
-            self.ram_available_label.setText(
+            self.ram_available.setText(
                 f"Disponível: {memory['available']:.2f} GB"
             )
+
+            processes = get_top_memory_processes(10)
 
             self.ram_table.setRowCount(len(processes))
 
             for row, process in enumerate(processes):
+
                 self.ram_table.setItem(
                     row, 0,
                     QTableWidgetItem(process["name"])
@@ -656,18 +545,20 @@ class Dashboard(QWidget):
                 self.ram_table.setItem(
                     row, 2,
                     QTableWidgetItem(
-                        f"{process['memory_mb']:.1f} MB"
+                        f"{process['memory_mb']:.1f}"
                     )
                 )
 
         except Exception as error:
+
             self.show_result(
-                f"Erro no Gerenciador de RAM: {error}"
+                f"Erro ao atualizar RAM:\n{error}"
             )
 
-    # RELATÓRIO DE RAM
     def show_ram_report(self):
+
         try:
+
             report = generate_ram_report()
 
             QMessageBox.information(
@@ -677,12 +568,238 @@ class Dashboard(QWidget):
             )
 
         except Exception as error:
+
             QMessageBox.warning(
                 self,
                 "Erro",
                 str(error)
             )
 
-    # MOSTRAR RESULTADOS
+    # GERENCIADOR DE PROCESSOS
+
+    def create_process_page(self):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+
+        title = QLabel("Vortex Process Manager")
+        title.setStyleSheet(
+            "font-size: 23px; font-weight: bold;"
+        )
+
+        layout.addWidget(title)
+
+        description = QLabel(
+            "Visualize os programas em execução e o consumo de memória."
+        )
+
+        layout.addWidget(description)
+
+        self.process_count_label = QLabel(
+            "Processos encontrados: 0"
+        )
+
+        layout.addWidget(self.process_count_label)
+
+        self.process_table = QTableWidget()
+        self.process_table.setColumnCount(3)
+
+        self.process_table.setHorizontalHeaderLabels([
+            "Programa",
+            "PID",
+            "RAM utilizada (MB)",
+        ])
+
+        self.process_table.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.Stretch
+        )
+
+        self.process_table.setSelectionBehavior(
+            QTableWidget.SelectionBehavior.SelectRows
+        )
+
+        self.process_table.setSelectionMode(
+            QTableWidget.SelectionMode.SingleSelection
+        )
+
+        self.process_table.setEditTriggers(
+            QTableWidget.EditTrigger.NoEditTriggers
+        )
+
+        layout.addWidget(self.process_table)
+
+        refresh_button = QPushButton("Atualizar processos")
+        refresh_button.clicked.connect(
+            self.update_process_page
+        )
+
+        close_button = QPushButton("Encerrar programa selecionado")
+        close_button.clicked.connect(
+            self.confirm_terminate_process
+        )
+
+        layout.addWidget(refresh_button)
+        layout.addWidget(close_button)
+
+        return page
+
+    def update_process_page(self):
+
+        if self.pages.currentWidget() != self.process_page:
+            return
+
+        try:
+
+            processes = get_process_list(limit=100)
+
+            self.process_table.setRowCount(len(processes))
+
+            for row, process in enumerate(processes):
+
+                name_item = QTableWidgetItem(
+                    process["name"]
+                )
+
+                pid_item = QTableWidgetItem(
+                    str(process["pid"])
+                )
+
+                memory_item = QTableWidgetItem(
+                    f"{process['memory_mb']:.1f}"
+                )
+
+                name_item.setData(
+                    Qt.ItemDataRole.UserRole,
+                    {
+                        "pid": process["pid"],
+                        "name": process["name"],
+                        "create_time": process["create_time"],
+                    }
+                )
+
+                self.process_table.setItem(
+                    row, 0, name_item
+                )
+
+                self.process_table.setItem(
+                    row, 1, pid_item
+                )
+
+                self.process_table.setItem(
+                    row, 2, memory_item
+                )
+
+            self.process_count_label.setText(
+                f"Processos encontrados: {len(processes)}"
+            )
+
+        except Exception as error:
+
+            QMessageBox.warning(
+                self,
+                "Gerenciador de Processos",
+                f"Não foi possível carregar os processos:\n{error}"
+            )
+
+    def confirm_terminate_process(self):
+
+        row = self.process_table.currentRow()
+
+        if row < 0:
+
+            QMessageBox.information(
+                self,
+                "Gerenciador de Processos",
+                "Selecione um programa na lista."
+            )
+
+            return
+
+        item = self.process_table.item(row, 0)
+
+        if item is None:
+            return
+
+        process_data = item.data(
+            Qt.ItemDataRole.UserRole
+        )
+
+        if not process_data:
+            return
+
+        name = process_data["name"]
+        pid = process_data["pid"]
+        create_time = process_data["create_time"]
+
+        answer = QMessageBox.warning(
+            self,
+            "Confirmar encerramento",
+            f"Deseja encerrar este programa?\n\n"
+            f"Programa: {name}\n"
+            f"PID: {pid}\n\n"
+            "Você pode perder trabalhos que ainda não foram salvos.",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        )
+
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        result = terminate_process(
+            pid,
+            expected_name=name,
+            expected_create_time=create_time
+        )
+
+        if result["success"]:
+
+            QMessageBox.information(
+                self,
+                "Process Manager",
+                result["message"]
+            )
+
+            self.update_process_page()
+
+        else:
+
+            QMessageBox.warning(
+                self,
+                "Não foi possível encerrar",
+                result["message"]
+            )
+
+            self.update_process_page()
+
+    # MONITORAMENTO
+
+    def update_monitor(self):
+
+        try:
+
+            result = get_system_monitor()
+
+            self.cpu_label.setText(
+                f"CPU: {result['cpu']:.1f}%"
+            )
+
+            self.ram_label.setText(
+                f"RAM: {result['ram_percent']:.1f}%"
+            )
+
+            self.disk_label.setText(
+                f"Disco: {result['disk_percent']:.1f}%"
+            )
+
+        except Exception as error:
+
+            self.show_result(
+                f"Erro no monitoramento:\n{error}"
+            )
+
+    # RESULTADOS
+
     def show_result(self, message):
+
         self.results.append(str(message))
