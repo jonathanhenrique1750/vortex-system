@@ -1,99 +1,54 @@
 
 import sys
-import platform
-import psutil
 
-from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget,
-    QVBoxLayout, QLabel, QPushButton,
-    QProgressBar, QMessageBox
-)
-from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
+
+from interface.dashboard import Dashboard
+from interface.style import APP_STYLE
+from modules.diagnostics import run_diagnostics
+from modules.cleaner import find_temporary_files, calculate_size
 
 
-class VortexSystem(QMainWindow):
-    def __init__(self):
-        super().__init__()
+def main():
+    app = QApplication(sys.argv)
+    app.setStyleSheet(APP_STYLE)
 
-        self.setWindowTitle("Vortex System")
-        self.resize(850, 600)
+    window = Dashboard()
 
-        self.setStyleSheet("""
-            QMainWindow {
-                background-color: #10131c;
-            }
-            QLabel {
-                color: white;
-                font-size: 16px;
-            }
-            QPushButton {
-                background-color: #2563eb;
-                color: white;
-                padding: 12px;
-                border-radius: 8px;
-                font-size: 14px;
-            }
-            QProgressBar {
-                color: white;
-                background: #252b3a;
-                border-radius: 5px;
-                height: 20px;
-            }
-        """)
+    def analyze():
+        try:
+            result = run_diagnostics()
+            window.show_result(result)
+        except Exception as error:
+            window.show_result(
+                f"Erro durante o diagnóstico:\n{error}"
+            )
 
-        central = QWidget()
-        self.setCentralWidget(central)
+    def scan_files():
+        try:
+            files = find_temporary_files()
+            total = calculate_size(files)
 
-        layout = QVBoxLayout(central)
+            result = (
+                "VERIFICAÇÃO CONCLUÍDA\n\n"
+                f"Arquivos temporários encontrados: {len(files)}\n"
+                f"Espaço ocupado: {total / (1024 * 1024):.2f} MB\n\n"
+                "Nenhum arquivo foi excluído."
+            )
 
-        title = QLabel("VORTEX SYSTEM")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("font-size: 30px; font-weight: bold;")
+            window.show_result(result)
 
-        self.system = QLabel(
-            f"Sistema operacional: {platform.system()} "
-            f"{platform.release()}"
-        )
+        except Exception as error:
+            window.show_result(
+                f"Erro durante a verificação:\n{error}"
+            )
 
-        self.ram = QLabel()
-        self.cpu = QLabel()
-        self.disk = QLabel()
+    window.analyze_requested.connect(analyze)
+    window.scan_requested.connect(scan_files)
 
-        self.ram_bar = QProgressBar()
-        self.cpu_bar = QProgressBar()
-        self.disk_bar = QProgressBar()
-
-        scan_button = QPushButton("ANALISAR COMPUTADOR")
-        scan_button.clicked.connect(self.update_status)
-
-        layout.addWidget(title)
-        layout.addWidget(self.system)
-        layout.addWidget(self.ram)
-        layout.addWidget(self.ram_bar)
-        layout.addWidget(self.cpu)
-        layout.addWidget(self.cpu_bar)
-        layout.addWidget(self.disk)
-        layout.addWidget(self.disk_bar)
-        layout.addWidget(scan_button)
-
-        self.update_status()
-
-    def update_status(self):
-        ram = psutil.virtual_memory()
-        cpu = psutil.cpu_percent(interval=0.3)
-        disk = psutil.disk_usage("/" if platform.system() != "Windows" else "C:\\")
-
-        self.ram.setText(f"Memória RAM: {ram.percent}% utilizada")
-        self.ram_bar.setValue(int(ram.percent))
-
-        self.cpu.setText(f"Processador: {cpu}% utilizado")
-        self.cpu_bar.setValue(int(cpu))
-
-        self.disk.setText(f"Armazenamento: {disk.percent}% utilizado")
-        self.disk_bar.setValue(int(disk.percent))
+    window.show()
+    sys.exit(app.exec())
 
 
-app = QApplication(sys.argv)
-window = VortexSystem()
-window.show()
-sys.exit(app.exec())
+if __name__ == "__main__":
+    main()
