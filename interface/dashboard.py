@@ -2,9 +2,10 @@
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QPushButton, QTextEdit, QFrame, QSizePolicy,
-    QStackedWidget
+    QStackedWidget, QListWidget, QListWidgetItem,
+    QMessageBox
 )
-from PySide6.QtCore import Signal, QTimer
+from PySide6.QtCore import Signal, QTimer, Qt
 
 from modules.monitor import get_system_monitor
 from interface.settings import SettingsPage
@@ -14,6 +15,10 @@ class Dashboard(QWidget):
     analyze_requested = Signal()
     scan_requested = Signal()
     theme_changed = Signal(str)
+
+    cleaner_scan_requested = Signal()
+    clean_selected_requested = Signal(list)
+    empty_recycle_bin_requested = Signal()
 
     def __init__(self):
         super().__init__()
@@ -61,18 +66,6 @@ class Dashboard(QWidget):
                 border-radius: 13px;
             }
 
-            QLabel#CardTitle {
-                color: #91a9ca;
-                font-size: 12px;
-                font-weight: bold;
-            }
-
-            QLabel#CardValue {
-                color: #ffffff;
-                font-size: 24px;
-                font-weight: bold;
-            }
-
             QPushButton#MenuButton {
                 background-color: transparent;
                 color: #a8bbd8;
@@ -92,7 +85,7 @@ class Dashboard(QWidget):
                 color: white;
                 border: none;
                 border-radius: 8px;
-                padding: 14px;
+                padding: 12px;
                 font-weight: bold;
             }
 
@@ -101,16 +94,33 @@ class Dashboard(QWidget):
                 color: #dceaff;
                 border: 1px solid #29466f;
                 border-radius: 8px;
-                padding: 14px;
+                padding: 12px;
                 font-weight: bold;
             }
 
-            QTextEdit {
+            QPushButton#DangerButton {
+                background-color: #a83242;
+                color: white;
+                border: none;
+                border-radius: 8px;
+                padding: 12px;
+                font-weight: bold;
+            }
+
+            QTextEdit, QListWidget {
                 background-color: #0b1526;
                 color: #dceaff;
                 border: 1px solid #203b62;
                 border-radius: 9px;
-                padding: 12px;
+                padding: 10px;
+            }
+
+            QListWidget::item {
+                padding: 7px;
+            }
+
+            QCheckBox {
+                spacing: 8px;
             }
         """)
 
@@ -137,6 +147,20 @@ class Dashboard(QWidget):
         side_layout.addWidget(subtitle)
         side_layout.addSpacing(30)
 
+        self.stack = QStackedWidget()
+
+        self.dashboard_page = self.create_dashboard_page()
+        self.cleaner_page = self.create_cleaner_page()
+        self.settings_page = SettingsPage()
+
+        self.stack.addWidget(self.dashboard_page)
+        self.stack.addWidget(self.cleaner_page)
+        self.stack.addWidget(self.settings_page)
+
+        self.settings_page.theme_changed.connect(
+            self.theme_changed.emit
+        )
+
         menu_items = [
             "▣   Painel inicial",
             "✦   Limpeza",
@@ -145,18 +169,6 @@ class Dashboard(QWidget):
             "▰   Armazenamento",
             "⚙   Configurações"
         ]
-
-        self.stack = QStackedWidget()
-
-        self.dashboard_page = self.create_dashboard_page()
-        self.settings_page = SettingsPage()
-
-        self.stack.addWidget(self.dashboard_page)
-        self.stack.addWidget(self.settings_page)
-
-        self.settings_page.theme_changed.connect(
-            self.theme_changed.emit
-        )
 
         for index, item in enumerate(menu_items):
             button = QPushButton(item)
@@ -188,9 +200,6 @@ class Dashboard(QWidget):
         layout.setContentsMargins(30, 28, 30, 25)
         layout.setSpacing(20)
 
-        header = QHBoxLayout()
-        title_area = QVBoxLayout()
-
         title = QLabel("Painel inicial")
         title.setObjectName("SectionTitle")
 
@@ -199,22 +208,9 @@ class Dashboard(QWidget):
         )
         description.setObjectName("Muted")
 
-        title_area.addWidget(title)
-        title_area.addWidget(description)
+        layout.addWidget(title)
+        layout.addWidget(description)
 
-        status = QLabel("● SISTEMA ONLINE")
-        status.setStyleSheet(
-            "color: #42d99a; background-color: #102c29;"
-            "border: 1px solid #1c5145; border-radius: 8px;"
-            "padding: 9px; font-weight: bold;"
-        )
-
-        header.addLayout(title_area)
-        header.addStretch()
-        header.addWidget(status)
-        layout.addLayout(header)
-
-        # CARTÕES
         cards_layout = QHBoxLayout()
 
         self.cpu_value = QLabel("Aguardando...")
@@ -238,13 +234,14 @@ class Dashboard(QWidget):
 
             card_layout = QVBoxLayout(card)
 
-            title = QLabel(name)
-            title.setObjectName("CardTitle")
+            label = QLabel(name)
+            label.setObjectName("Muted")
 
-            value.setObjectName("CardValue")
-            detail.setObjectName("Muted")
+            value.setStyleSheet(
+                "font-size: 24px; font-weight: bold;"
+            )
 
-            card_layout.addWidget(title)
+            card_layout.addWidget(label)
             card_layout.addWidget(value)
             card_layout.addWidget(detail)
 
@@ -252,7 +249,6 @@ class Dashboard(QWidget):
 
         layout.addLayout(cards_layout)
 
-        # FERRAMENTAS
         actions_title = QLabel("Ferramentas do sistema")
         actions_title.setStyleSheet(
             "font-size: 18px; font-weight: bold;"
@@ -263,23 +259,16 @@ class Dashboard(QWidget):
 
         analyze_button = QPushButton("ANALISAR COMPUTADOR")
         analyze_button.setObjectName("PrimaryButton")
-        analyze_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Fixed
-        )
 
         scan_button = QPushButton(
             "VERIFICAR ARQUIVOS TEMPORÁRIOS"
         )
         scan_button.setObjectName("SecondaryButton")
-        scan_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Fixed
-        )
 
         analyze_button.clicked.connect(
             self.analyze_requested.emit
         )
+
         scan_button.clicked.connect(
             self.scan_requested.emit
         )
@@ -288,13 +277,6 @@ class Dashboard(QWidget):
         actions_layout.addWidget(scan_button)
 
         layout.addLayout(actions_layout)
-
-        # RESULTADOS
-        results_title = QLabel("Resultados e atividades")
-        results_title.setStyleSheet(
-            "font-size: 18px; font-weight: bold;"
-        )
-        layout.addWidget(results_title)
 
         self.results = QTextEdit()
         self.results.setReadOnly(True)
@@ -306,11 +288,178 @@ class Dashboard(QWidget):
 
         return content
 
+    def create_cleaner_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(30, 28, 30, 25)
+        layout.setSpacing(15)
+
+        title = QLabel("Vortex Cleaner")
+        title.setObjectName("SectionTitle")
+
+        description = QLabel(
+            "Verifique arquivos temporários e a Lixeira do Windows."
+        )
+        description.setObjectName("Muted")
+
+        layout.addWidget(title)
+        layout.addWidget(description)
+
+        self.cleaner_summary = QLabel(
+            "Clique em verificar para procurar arquivos."
+        )
+        self.cleaner_summary.setWordWrap(True)
+
+        layout.addWidget(self.cleaner_summary)
+
+        self.recycle_summary = QLabel(
+            "Lixeira: ainda não verificada."
+        )
+        self.recycle_summary.setWordWrap(True)
+
+        layout.addWidget(self.recycle_summary)
+
+        self.cleaner_list = QListWidget()
+        self.cleaner_list.setSelectionMode(
+            QListWidget.SelectionMode.NoSelection
+        )
+
+        layout.addWidget(self.cleaner_list, 1)
+
+        buttons = QHBoxLayout()
+
+        scan_button = QPushButton("VERIFICAR ARQUIVOS")
+        scan_button.setObjectName("PrimaryButton")
+        scan_button.clicked.connect(
+            self.cleaner_scan_requested.emit
+        )
+
+        clean_button = QPushButton("LIMPAR SELECIONADOS")
+        clean_button.setObjectName("DangerButton")
+        clean_button.clicked.connect(
+            self.confirm_clean_selected
+        )
+
+        recycle_button = QPushButton("ESVAZIAR LIXEIRA")
+        recycle_button.setObjectName("SecondaryButton")
+        recycle_button.clicked.connect(
+            self.confirm_empty_recycle_bin
+        )
+
+        buttons.addWidget(scan_button)
+        buttons.addWidget(clean_button)
+        buttons.addWidget(recycle_button)
+
+        layout.addLayout(buttons)
+
+        return page
+
     def open_page(self, index):
-        if index == 5:
-            self.stack.setCurrentWidget(self.settings_page)
-        else:
+        if index == 0:
             self.stack.setCurrentWidget(self.dashboard_page)
+
+        elif index == 1:
+            self.stack.setCurrentWidget(self.cleaner_page)
+
+        elif index == 5:
+            self.stack.setCurrentWidget(self.settings_page)
+
+        else:
+            QMessageBox.information(
+                self,
+                "Vortex System",
+                "Esta ferramenta ainda está em desenvolvimento."
+            )
+
+    def show_cleaner_scan(self, files, recycle_info):
+        self.cleaner_list.clear()
+
+        total_size = 0
+
+        for path in files:
+            try:
+                size = __import__("os").path.getsize(path)
+            except OSError:
+                continue
+
+            total_size += size
+
+            item = QListWidgetItem(
+                f"{path}  •  {size / 1024:.1f} KB"
+            )
+
+            item.setData(Qt.ItemDataRole.UserRole, path)
+            item.setFlags(
+                item.flags()
+                | Qt.ItemFlag.ItemIsUserCheckable
+            )
+
+            item.setCheckState(
+                Qt.CheckState.Unchecked
+            )
+
+            self.cleaner_list.addItem(item)
+
+        self.cleaner_summary.setText(
+            f"Arquivos encontrados: {len(files)}\n"
+            f"Espaço ocupado: {total_size / (1024 * 1024):.2f} MB"
+        )
+
+        if recycle_info.get("success"):
+            self.recycle_summary.setText(
+                f"Lixeira: {recycle_info['items']} itens • "
+                f"{recycle_info['size_mb']:.2f} MB ocupados."
+            )
+        else:
+            self.recycle_summary.setText(
+                "Não foi possível consultar a Lixeira: "
+                + str(recycle_info.get("error"))
+            )
+
+    def confirm_clean_selected(self):
+        selected = []
+
+        for index in range(self.cleaner_list.count()):
+            item = self.cleaner_list.item(index)
+
+            if item.checkState() == Qt.CheckState.Checked:
+                path = item.data(Qt.ItemDataRole.UserRole)
+
+                if path:
+                    selected.append(path)
+
+        if not selected:
+            QMessageBox.information(
+                self,
+                "Vortex Cleaner",
+                "Selecione pelo menos um arquivo."
+            )
+            return
+
+        answer = QMessageBox.question(
+            self,
+            "Confirmar limpeza",
+            f"Deseja excluir os {len(selected)} arquivos selecionados?",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No
+        )
+
+        if answer == QMessageBox.StandardButton.Yes:
+            self.clean_selected_requested.emit(selected)
+
+    def confirm_empty_recycle_bin(self):
+        answer = QMessageBox.warning(
+            self,
+            "Esvaziar Lixeira",
+            "Esta ação excluirá permanentemente os itens da Lixeira. "
+            "Eles poderão não ser recuperáveis. Deseja continuar?",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        )
+
+        if answer == QMessageBox.StandardButton.Yes:
+            self.empty_recycle_bin_requested.emit()
 
     def update_monitor(self):
         try:
