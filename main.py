@@ -5,6 +5,8 @@ from PySide6.QtWidgets import QApplication
 
 from interface.dashboard import Dashboard
 from interface.style import get_theme_style
+from interface.settings import SettingsPage
+
 from modules.diagnostics import run_diagnostics
 from modules.cleaner import find_temporary_files, calculate_size
 
@@ -16,11 +18,18 @@ def main():
     app.setStyleSheet(get_theme_style(current_theme))
 
     window = Dashboard()
+    settings_page = SettingsPage()
 
     def change_theme(theme):
         nonlocal current_theme
+
+        if theme == "Automático":
+            theme = "Escuro"
+
         current_theme = theme
         app.setStyleSheet(get_theme_style(current_theme))
+
+    settings_page.theme_changed.connect(change_theme)
 
     def analyze():
         try:
