@@ -1,99 +1,191 @@
 
-DARK_STYLE = """
-QWidget {
-    background-color: #0b1120;
-    color: #e2e8f0;
-    font-family: Segoe UI;
-    font-size: 10pt;
-}
-
-QMainWindow {
-    background-color: #0b1120;
-}
-
-QFrame {
-    background-color: #111c30;
-    border: 1px solid #243550;
-    border-radius: 10px;
-}
-
-QPushButton {
-    background-color: #1264db;
-    color: white;
-    border: none;
-    border-radius: 7px;
-    padding: 10px 15px;
-    font-weight: bold;
-}
-
-QPushButton:hover {
-    background-color: #287cf0;
-}
-
-QLineEdit, QTextEdit, QComboBox {
-    background-color: #17243a;
-    color: #e2e8f0;
-    border: 1px solid #30435f;
-    border-radius: 6px;
-    padding: 8px;
-}
-
-QLabel {
-    color: #e2e8f0;
-}
-"""
-
-LIGHT_STYLE = """
-QWidget {
-    background-color: #f1f5f9;
-    color: #172033;
-    font-family: Segoe UI;
-    font-size: 10pt;
-}
-
-QMainWindow {
-    background-color: #f1f5f9;
-}
-
-QFrame {
-    background-color: #ffffff;
-    border: 1px solid #d5deea;
-    border-radius: 10px;
-}
-
-QPushButton {
-    background-color: #1264db;
-    color: white;
-    border: none;
-    border-radius: 7px;
-    padding: 10px 15px;
-    font-weight: bold;
-}
-
-QPushButton:hover {
-    background-color: #287cf0;
-}
-
-QLineEdit, QTextEdit, QComboBox {
-    background-color: #ffffff;
-    color: #172033;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
-    padding: 8px;
-}
-
-QLabel {
-    color: #172033;
-}
-"""
-
 
 def get_theme_style(theme="Escuro"):
+
     if theme == "Claro":
-        return LIGHT_STYLE
+        return """
+        QWidget {
+            background-color: #edf4ff;
+            color: #14233b;
+            font-family: Segoe UI;
+            font-size: 13px;
+        }
 
-    return DARK_STYLE
+        QFrame {
+            background-color: #ffffff;
+            border: 1px solid #c7dcf7;
+            border-radius: 12px;
+        }
 
+        QLabel {
+            color: #14233b;
+        }
 
-# Mantém compatibilidade com o main.py atual
-APP_STYLE = DARK_STYLE
+        QPushButton {
+            background-color: #087cff;
+            color: white;
+            border: 1px solid #2494ff;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-weight: bold;
+        }
+
+        QPushButton:hover {
+            background-color: #0064d8;
+        }
+
+        QLineEdit, QTextEdit, QListWidget,
+        QTableWidget, QComboBox {
+            background-color: #ffffff;
+            color: #14233b;
+            border: 1px solid #b8d2f2;
+            border-radius: 8px;
+            padding: 7px;
+        }
+
+        QHeaderView::section {
+            background-color: #dcecff;
+            color: #14233b;
+            padding: 8px;
+            border: none;
+        }
+
+        QProgressBar {
+            background-color: #d4e4f8;
+            border: none;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        QProgressBar::chunk {
+            background-color: #087cff;
+            border-radius: 6px;
+        }
+        """
+
+    # VORTEX NEON BLUE
+
+    return """
+    QWidget {
+        background-color: #050b18;
+        color: #e8f4ff;
+        font-family: Segoe UI;
+        font-size: 13px;
+    }
+
+    QMainWindow, QDialog {
+        background-color: #050b18;
+    }
+
+    QFrame {
+        background-color: #0b1730;
+        border: 1px solid #123b70;
+        border-radius: 12px;
+    }
+
+    QLabel {
+        color: #e8f4ff;
+        background: transparent;
+    }
+
+    QPushButton {
+        background-color: #075bd8;
+        color: #ffffff;
+        border: 1px solid #078cff;
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-weight: bold;
+    }
+
+    QPushButton:hover {
+        background-color: #087dff;
+        border: 1px solid #35c5ff;
+    }
+
+    QPushButton:pressed {
+        background-color: #0647a8;
+    }
+
+    QPushButton:disabled {
+        background-color: #17253d;
+        color: #71839d;
+        border: 1px solid #263852;
+    }
+
+    QLineEdit, QTextEdit, QListWidget,
+    QTableWidget, QComboBox {
+        background-color: #071225;
+        color: #e8f4ff;
+        border: 1px solid #174477;
+        border-radius: 8px;
+        padding: 7px;
+        selection-background-color: #087dff;
+        selection-color: white;
+    }
+
+    QLineEdit:focus, QTextEdit:focus,
+    QTableWidget:focus, QComboBox:focus {
+        border: 1px solid #00baff;
+    }
+
+    QHeaderView::section {
+        background-color: #10294b;
+        color: #55caff;
+        padding: 9px;
+        border: none;
+        border-bottom: 1px solid #087dff;
+        font-weight: bold;
+    }
+
+    QTableWidget {
+        gridline-color: #173454;
+        alternate-background-color: #0c1c34;
+    }
+
+    QTableWidget::item:selected {
+        background-color: #075bd8;
+        color: white;
+    }
+
+    QProgressBar {
+        background-color: #142541;
+        border: 1px solid #174477;
+        border-radius: 6px;
+        text-align: center;
+        color: white;
+        min-height: 12px;
+    }
+
+    QProgressBar::chunk {
+        background-color: #00aaff;
+        border-radius: 5px;
+    }
+
+    QScrollBar:vertical {
+        background-color: #071225;
+        width: 10px;
+        margin: 0;
+    }
+
+    QScrollBar::handle:vertical {
+        background-color: #126bd0;
+        border-radius: 5px;
+        min-height: 25px;
+    }
+
+    QScrollBar::handle:vertical:hover {
+        background-color: #00aaff;
+    }
+
+    QScrollBar::add-line:vertical,
+    QScrollBar::sub-line:vertical {
+        height: 0;
+    }
+
+    QToolTip {
+        background-color: #10294b;
+        color: white;
+        border: 1px solid #00aaff;
+        padding: 5px;
+    }
+    """
